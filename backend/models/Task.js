@@ -1,5 +1,38 @@
 import mongoose from 'mongoose';
 
+const recurrenceSchema = new mongoose.Schema(
+  {
+    enabled: {
+      type: Boolean,
+      default: false,
+    },
+    frequency: {
+      type: String,
+      enum: ['daily', 'weekly', 'monthly', 'custom'],
+      default: 'daily',
+    },
+    interval: {
+      type: Number,
+      default: 1,
+      min: [1, 'Recurrence interval must be at least 1'],
+      max: [365, 'Recurrence interval cannot exceed 365'],
+    },
+    endDate: {
+      type: Date,
+      default: null,
+    },
+    seriesId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+    nextGenerated: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  { _id: false }
+);
+
 const taskSchema = new mongoose.Schema(
   {
     user: {
@@ -29,18 +62,29 @@ const taskSchema = new mongoose.Schema(
       },
       default: 'medium',
     },
+    status: {
+      type: String,
+      enum: {
+        values: ['todo', 'in_progress', 'completed'],
+        message: 'Status must be todo, in_progress, or completed',
+      },
+      default: 'todo',
+    },
     dueDate: {
       type: Date,
-      required: [true, 'Due date is required'],
+      default: null,
     },
     dueTime: {
       type: String,
-      required: [true, 'Due time is required'],
-      match: [/^([01]\d|2[0-3]):([0-5]\d)$/, 'Due time must be in HH:mm format'],
+      default: null,
+      validate: {
+        validator: (v) => v === null || v === undefined || /^([01]\d|2[0-3]):([0-5]\d)$/.test(v),
+        message: 'Due time must be in HH:mm format',
+      },
     },
     dueAt: {
       type: Date,
-      required: true,
+      default: null,
     },
     isCompleted: {
       type: Boolean,
@@ -50,6 +94,17 @@ const taskSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    recurrence: {
+      type: recurrenceSchema,
+      default: () => ({
+        enabled: false,
+        frequency: 'daily',
+        interval: 1,
+        endDate: null,
+        seriesId: null,
+        nextGenerated: false,
+      }),
+    },
   },
   {
     timestamps: true,
@@ -57,7 +112,9 @@ const taskSchema = new mongoose.Schema(
 );
 
 taskSchema.index({ user: 1, isCompleted: 1, dueAt: 1 });
+taskSchema.index({ user: 1, status: 1, dueAt: 1 });
 taskSchema.index({ user: 1, priority: 1 });
+taskSchema.index({ user: 1, 'recurrence.seriesId': 1 });
 
 const Task = mongoose.model('Task', taskSchema);
 export default Task;

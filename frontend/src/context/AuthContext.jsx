@@ -23,7 +23,11 @@ export const AuthProvider = ({ children }) => {
   }, [fetchCurrentUser]);
 
   const register = async (payload) => {
-    const data = await authService.register(payload);
+    return authService.register(payload);
+  };
+
+  const verifyOtp = async (payload) => {
+    const data = await authService.verifyOtp(payload);
     setUser(data.user);
     return data;
   };
@@ -50,6 +54,7 @@ export const AuthProvider = ({ children }) => {
         loading,
         login,
         register,
+        verifyOtp,
         logout,
         refreshUser: fetchCurrentUser,
       }}

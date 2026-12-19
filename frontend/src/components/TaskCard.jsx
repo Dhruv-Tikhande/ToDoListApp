@@ -1,4 +1,4 @@
-import { CalendarClock, CheckCircle2, Circle, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Circle, Pencil, Repeat, RotateCcw, Trash2 } from 'lucide-react';
 import { PRIORITY_CONFIG } from '../utils/priorityUtils';
 import { formatDueDateTimeIST } from '../utils/dateUtils';
 
@@ -63,9 +63,18 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, busyId }) {
           )}
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <CalendarClock className="h-3.5 w-3.5" />
-              <span>Due {formatDueDateTimeIST(task.dueAt)} IST</span>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarClock className="h-3.5 w-3.5" />
+                {task.dueAt ? `Due ${formatDueDateTimeIST(task.dueAt)} IST` : 'No due date'}
+              </span>
+              {task.recurrence?.enabled && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+                  <Repeat className="h-3 w-3" />
+                  Repeats {task.recurrence.frequency}
+                  {task.recurrence.interval > 1 ? ` (×${task.recurrence.interval})` : ''}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1">

@@ -11,6 +11,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
@@ -20,6 +21,7 @@ export default function LoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setUnverifiedEmail('');
     if (!email.trim() || !password) {
       setError('Please enter your email and password.');
       return;
@@ -30,6 +32,9 @@ export default function LoginPage() {
       await login({ email: email.trim(), password });
       navigate('/dashboard');
     } catch (err) {
+      if (err.data?.requiresVerification) {
+        setUnverifiedEmail(err.data.email || email.trim().toLowerCase());
+      }
       setError(err.message || 'Invalid credentials.');
     } finally {
       setSubmitting(false);
@@ -59,7 +64,16 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300">
-                {error}
+                <p>{error}</p>
+                {unverifiedEmail && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/verify-otp', { state: { email: unverifiedEmail } })}
+                    className="mt-2 inline-flex font-semibold text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-400"
+                  >
+                    Verify email / Resend OTP →
+                  </button>
+                )}
               </div>
             )}
 

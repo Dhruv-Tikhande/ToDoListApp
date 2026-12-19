@@ -23,6 +23,7 @@ export default function TasksPage() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
@@ -80,8 +81,14 @@ export default function TasksPage() {
   const handleToggle = async (task) => {
     setBusyId(task.id);
     setError('');
+    setNotice('');
     try {
-      await taskService.toggleTask(task.id);
+      const res = await taskService.toggleTask(task.id);
+      if (res.nextOccurrence) {
+        setNotice(
+          `Next occurrence of "${res.nextOccurrence.title}" scheduled for ${res.nextOccurrence.dueDate} (${res.nextOccurrence.dueTime} IST).`
+        );
+      }
       await fetchTasks();
     } catch (err) {
       setError(err.message || 'Failed to update task status.');
@@ -170,6 +177,12 @@ export default function TasksPage() {
           <option value="desc">Descending</option>
         </select>
       </div>
+
+      {notice && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-700 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-300">
+          {notice}
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300">

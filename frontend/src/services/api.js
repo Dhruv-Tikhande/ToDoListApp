@@ -1,9 +1,10 @@
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, data = {}) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -24,7 +25,7 @@ export const apiRequest = async (endpoint, options = {}) => {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new ApiError(data.message || 'Something went wrong', response.status);
+    throw new ApiError(data.message || 'Something went wrong', response.status, data);
   }
 
   return data;

@@ -60,11 +60,11 @@ export const parseKolkataDueDateTime = (dueDateInput, dueTimeInput) => {
 };
 
 export const isTaskOverdue = (task, now = new Date()) => {
-  if (!task || task.isCompleted) return false;
+  if (!task || task.isCompleted || !task.dueAt) return false;
   return new Date(task.dueAt) < now;
 };
 
 export const isTaskUpcoming = (task, now = new Date()) => {
-  if (!task || task.isCompleted) return false;
+  if (!task || task.isCompleted || !task.dueAt) return false;
   return new Date(task.dueAt) >= now;
 };

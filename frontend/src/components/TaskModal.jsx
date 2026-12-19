@@ -1,13 +1,25 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { Repeat, X } from 'lucide-react';
 import { getTodayIST } from '../utils/dateUtils';
 
-export default function TaskModal({ isOpen, initialTask = null, onSubmit, onClose, loading = false }) {
+export default function TaskModal({
+  isOpen,
+  initialTask = null,
+  defaultDate = null,
+  onSubmit,
+  onClose,
+  loading = false,
+}) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('medium');
   const [dueDate, setDueDate] = useState(getTodayIST());
   const [dueTime, setDueTime] = useState('18:00');
+  const [repeatEnabled, setRepeatEnabled] = useState(false);
+  const [frequency, setFrequency] = useState('daily');
+  const [interval, setIntervalValue] = useState(1);
+  const [endDate, setEndDate] = useState('');
+  const [editScope, setEditScope] = useState('this');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -16,18 +28,28 @@ export default function TaskModal({ isOpen, initialTask = null, onSubmit, onClos
         setTitle(initialTask.title || '');
         setDescription(initialTask.description || '');
         setPriority(initialTask.priority || 'medium');
-        setDueDate(initialTask.dueDate || getTodayIST());
-        setDueTime(initialTask.dueTime || '18:00');
+        setDueDate(initialTask.dueDate ?? '');
+        setDueTime(initialTask.dueTime ?? '18:00');
+        setRepeatEnabled(Boolean(initialTask.recurrence?.enabled));
+        setFrequency(initialTask.recurrence?.frequency || 'daily');
+        setIntervalValue(initialTask.recurrence?.interval || 1);
+        setEndDate(initialTask.recurrence?.endDate || '');
+        setEditScope('this');
       } else {
         setTitle('');
         setDescription('');
         setPriority('medium');
-        setDueDate(getTodayIST());
+        setDueDate(defaultDate ?? getTodayIST());
         setDueTime('18:00');
+        setRepeatEnabled(false);
+        setFrequency('daily');
+        setIntervalValue(1);
+        setEndDate('');
+        setEditScope('this');
       }
       setError('');
     }
-  }, [isOpen, initialTask]);
+  }, [isOpen, initialTask, defaultDate]);
 
   if (!isOpen) return null;
 
@@ -38,17 +60,25 @@ export default function TaskModal({ isOpen, initialTask = null, onSubmit, onClos
       setError('Task title is required.');
       return;
     }
-    if (!dueDate || !dueTime) {
-      setError('Due date and due time are required.');
+    if (repeatEnabled && !dueDate) {
+      setError('A due date is required when recurrence is enabled.');
       return;
     }
+
     try {
       await onSubmit({
         title: title.trim(),
         description: description.trim(),
         priority,
-        dueDate,
-        dueTime,
+        dueDate: dueDate || null,
+        dueTime: dueDate ? dueTime || '23:59' : null,
+        recurrence: {
+          enabled: repeatEnabled,
+          frequency,
+          interval: Number(interval) || 1,
+          endDate: repeatEnabled && endDate ? endDate : null,
+        },
+        ...(initialTask?.recurrence?.seriesId ? { editScope } : {}),
       });
     } catch (err) {
       setError(err.message || 'Failed to save task.');
@@ -57,7 +87,7 @@ export default function TaskModal({ isOpen, initialTask = null, onSubmit, onClos
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
             {initialTask ? 'Edit Task' : 'Create New Task'}
@@ -141,10 +171,103 @@ export default function TaskModal({ isOpen, initialTask = null, onSubmit, onClos
               <input
                 type="time"
                 value={dueTime}
+                disabled={!dueDate}
                 onChange={(e) => setDueTime(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </div>
+          </div>
+
+          {/* Recurrence Settings */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+                <Repeat className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                Repeat Task
+              </label>
+              <input
+                type="checkbox"
+                checked={repeatEnabled}
+                onChange={(e) => setRepeatEnabled(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+            </div>
+
+            {repeatEnabled && (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Frequency
+                  </label>
+                  <select
+                    value={frequency}
+                    onChange={(e) => setFrequency(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  >
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly">Monthly</option>
+                    <option value="custom">Custom (Days)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Every (Interval)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={interval}
+                    onChange={(e) => setIntervalValue(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                    End Date (Optional)
+                  </label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {initialTask?.recurrence?.seriesId && (
+              <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+                <p className="mb-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Apply changes to:
+                </p>
+                <div className="flex flex-wrap gap-4 text-xs text-slate-700 dark:text-slate-300">
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="radio"
+                      name="editScope"
+                      value="this"
+                      checked={editScope === 'this'}
+                      onChange={() => setEditScope('this')}
+                    />
+                    This occurrence only
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="radio"
+                      name="editScope"
+                      value="series"
+                      checked={editScope === 'series'}
+                      onChange={() => setEditScope('series')}
+                    />
+                    All pending in series
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">

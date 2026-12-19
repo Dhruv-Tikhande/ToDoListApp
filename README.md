@@ -14,13 +14,22 @@ A full-stack, multi-user Personal To-Do Web Application built for the **GetFly T
 
 ## Key Features
 
-- **User Authentication:** Register, login, logout, and protected routes using JWT stored in HTTP-only cookies with `bcryptjs` password hashing.
+- **User Authentication & Email OTP Verification:** Register with a 6-digit email OTP (5-minute expiry, bcrypt-hashed in MongoDB, 60-second resend cooldown, 5-attempt limit), login, logout, and protected routes using JWT stored in HTTP-only cookies with `bcryptjs` password hashing. Existing verified accounts continue working seamlessly.
 - **Session Invalidation:** Changing a password increments the user's `tokenVersion`, immediately invalidating all previously issued tokens.
-- **Task Management:** Create, view, edit, delete (with confirmation modal), mark complete (`completedAt` timestamp), and reopen tasks (`completedAt` reset to `null`).
+- **Task Management & Recurring Tasks:** Create, view, edit, delete (with confirmation modal), mark complete (`completedAt` timestamp), and reopen tasks (`completedAt` reset to `null`). Supports daily, weekly, monthly (with month-end clamping), and custom-interval recurring tasks with idempotent next-occurrence generation on completion.
 - **Task Details & Timezone:** Every task stores title, description, priority (`low`, `medium`, `high`), due date, and due time interpreted consistently in `Asia/Kolkata` (IST).
 - **Task Overviews & Controls:** Dedicated views for **Dashboard**, **All Tasks**, **Pending Tasks**, **Completed Tasks**, **Upcoming Tasks**, and **Overdue Tasks** (completed tasks are never treated as overdue), plus live search, priority filtering, and sorting.
 - **Profile Management:** View and update basic profile details (`name`, `email`) and change password.
 - **Theme Support:** Persistent Light and Dark mode toggle built with Tailwind CSS.
+
+### Planned / Not Yet Implemented (Future Phases)
+
+- Calendar View (Monthly / Weekly / Daily)
+- Kanban Board UI (backend `status` field is already present and synchronized)
+- Tags & Subtasks
+- Productivity Analytics Charts
+- Scheduled Email Task Reminders
+- Pomodoro Focus Timer
 
 ---
 
@@ -61,7 +70,9 @@ ToDoList/
 │   │   └── api.test.js           # Automated API & two-user isolation tests
 │   ├── utils/
 │   │   ├── dateHelpers.js        # Asia/Kolkata (IST) parsing & overdue helpers
-│   │   └── generateToken.js      # JWT signing & HTTP-only cookie helpers
+│   │   ├── emailService.js       # Nodemailer SMTP + dev-only demo mode + OTP template
+│   │   ├── generateToken.js      # JWT signing & HTTP-only cookie helpers
+│   │   └── recurrenceHelpers.js  # IST recurrence math with month-end clamping
 │   ├── .env.example
 │   ├── app.js
 │   ├── package.json
@@ -72,7 +83,7 @@ ToDoList/
 │   │   ├── context/              # AuthContext, ThemeContext
 │   │   ├── hooks/                # useDebounce
 │   │   ├── layouts/              # DashboardLayout (sidebar + responsive drawer)
-│   │   ├── pages/                # DashboardPage, LoginPage, ProfilePage, RegisterPage, TasksPage
+│   │   ├── pages/                # DashboardPage, LoginPage, ProfilePage, RegisterPage, TasksPage, VerifyOtpPage
 │   │   ├── services/             # api.js, authService.js, profileService.js, taskService.js
 │   │   ├── utils/                # dateUtils.js, priorityUtils.js
 │   │   ├── App.jsx
@@ -123,7 +134,21 @@ MONGODB_URI=mongodb://127.0.0.1:27017/personal-todo-app
 JWT_SECRET=replace_with_a_long_random_secret_key
 JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=your-email@gmail.com
+SMTP_PASSWORD=your-16-char-app-password
+EMAIL_FROM=TaskFlow <your-email@gmail.com>
 ```
+
+> **OTP Development Demo Mode vs. Production SMTP:**
+> - **Development Demo Mode (`NODE_ENV=development` without SMTP credentials):** You can register and test the full 6-digit OTP verification flow without configuring Gmail/SMTP. The backend returns a `devOtp` field only in `development` mode when SMTP is unconfigured, and the verification screen displays a clearly labelled **Dev Demo Mode** banner with the code.
+> - **Production / Real SMTP Mode (`NODE_ENV=production` or SMTP configured):** `devOtp` is **never** exposed in API responses or logs; OTPs are delivered strictly via Nodemailer SMTP.
+> - **Gmail SMTP Setup (App Password):**
+>   1. Enable **2-Step Verification** on your Google Account.
+>   2. Open **Google Account → Security → App passwords** and generate an App Password for "Mail".
+>   3. Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_SECURE=true`, `SMTP_USER` to your Gmail address, and `SMTP_PASSWORD` to the 16-character App Password.
 
 > **MongoDB Atlas:** Replace `MONGODB_URI` with your Atlas connection string:
 > `mongodb+srv://<username>:<password>@<cluster>.mongodb.net/personal-todo-app?retryWrites=true&w=majority`
@@ -169,8 +194,10 @@ npm run build
 ## API Overview
 
 ### Authentication (`/api/auth`)
-- `POST /api/auth/register` — Register a new user and set HTTP-only JWT cookie
-- `POST /api/auth/login` — Authenticate user and set HTTP-only JWT cookie
+- `POST /api/auth/register` — Register an unverified user, hash password, and send a 6-digit OTP email
+- `POST /api/auth/verify-otp` — Verify the 6-digit OTP, mark email verified, and set HTTP-only JWT cookie
+- `POST /api/auth/resend-otp` — Resend a 6-digit OTP (enforces 60-second cooldown and hourly rate limit)
+- `POST /api/auth/login` — Authenticate verified user and set HTTP-only JWT cookie (rejects unverified users with `403`)
 - `POST /api/auth/logout` — Clear JWT cookie
 - `GET /api/auth/me` — Get current authenticated user *(Protected)*
 

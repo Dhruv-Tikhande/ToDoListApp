@@ -38,8 +38,13 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await register({ name: name.trim(), email: email.trim(), password });
-      navigate('/dashboard');
+      const res = await register({ name: name.trim(), email: email.trim(), password });
+      navigate('/verify-otp', {
+        state: {
+          email: res.email || email.trim().toLowerCase(),
+          devOtp: res.devOtp || null,
+        },
+      });
     } catch (err) {
       setError(err.message || 'Registration failed.');
     } finally {
