@@ -32,10 +32,14 @@ const getTransporter = () => {
     });
   }
 
-  // Safe local fallback when SMTP is not configured (does not send external emails or log OTP)
   return nodemailer.createTransport({ jsonTransport: true });
 };
 
+/**
+ * INACTIVE / FUTURE FEATURE:
+ * Reusable OTP email HTML & plain-text template retained for future activation.
+ * Active OTP verification is disabled in the current application.
+ */
 export const sendOtpEmail = async ({ to, name, otp }) => {
   const transporter = getTransporter();
   const from = process.env.EMAIL_FROM || process.env.SMTP_USER || 'TaskFlow <no-reply@taskflow.local>';
@@ -72,8 +76,4 @@ export const sendOtpEmail = async ({ to, name, otp }) => {
     text,
     html,
   });
-
-  // Expose OTP only in explicit development demo mode when SMTP is not configured
-  const isDevDemo = process.env.NODE_ENV === 'development' && !isSmtpConfigured() && !customTransporter;
-  return { devDemoOtp: isDevDemo ? otp : null };
 };

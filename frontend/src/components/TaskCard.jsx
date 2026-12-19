@@ -1,10 +1,36 @@
-import { CalendarClock, CheckCircle2, Circle, Pencil, Repeat, RotateCcw, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Bell,
+  CalendarClock,
+  CheckCircle2,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
+  Circle,
+  Pencil,
+  Repeat,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import { PRIORITY_CONFIG } from '../utils/priorityUtils';
 import { formatDueDateTimeIST } from '../utils/dateUtils';
+import { TAG_COLORS } from '../utils/tagColors';
 
-export default function TaskCard({ task, onToggle, onEdit, onDelete, busyId }) {
+export default function TaskCard({
+  task,
+  onToggle,
+  onEdit,
+  onDelete,
+  onToggleSubtask,
+  busyId,
+}) {
   const priorityStyle = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG.medium;
   const isBusy = busyId === task.id;
+  const [showSubtasks, setShowSubtasks] = useState(false);
+
+  const subtasks = task.subtasks || [];
+  const completedSubCount = subtasks.filter((s) => s.isCompleted).length;
+  const subtaskPct = subtasks.length > 0 ? Math.round((completedSubCount / subtasks.length) * 100) : 0;
 
   return (
     <div
@@ -41,7 +67,12 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, busyId }) {
               {task.title}
             </h3>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {task.status === 'in_progress' && !task.isCompleted && (
+                <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-300">
+                  In Progress
+                </span>
+              )}
               {task.isOverdue && (
                 <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300">
                   Overdue
@@ -62,6 +93,73 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, busyId }) {
             </p>
           )}
 
+          {/* Tags */}
+          {task.tags?.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {task.tags.map((tag) => {
+                const cfg = TAG_COLORS[tag.color] || TAG_COLORS.indigo;
+                return (
+                  <span
+                    key={tag.id}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${cfg.badge}`}
+                  >
+                    <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
+                    {tag.name}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Subtasks progress bar */}
+          {subtasks.length > 0 && (
+            <div className="mt-3">
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <button
+                  type="button"
+                  onClick={() => setShowSubtasks((prev) => !prev)}
+                  className="inline-flex items-center gap-1 font-medium hover:text-indigo-600 dark:hover:text-indigo-400"
+                >
+                  <CheckSquare className="h-3.5 w-3.5" />
+                  Subtasks: {completedSubCount}/{subtasks.length}
+                  {showSubtasks ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                <span>{subtaskPct}%</span>
+              </div>
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-indigo-600 transition-all"
+                  style={{ width: `${subtaskPct}%` }}
+                />
+              </div>
+
+              {showSubtasks && (
+                <div className="mt-2 space-y-1 pl-1">
+                  {subtasks.map((st) => (
+                    <label
+                      key={st.id}
+                      className="flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={st.isCompleted}
+                        onChange={() => onToggleSubtask?.(task.id, st.id)}
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                      />
+                      <span className={st.isCompleted ? 'text-slate-400 line-through' : ''}>
+                        {st.title}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
               <span className="inline-flex items-center gap-1.5">
@@ -73,6 +171,14 @@ export default function TaskCard({ task, onToggle, onEdit, onDelete, busyId }) {
                   <Repeat className="h-3 w-3" />
                   Repeats {task.recurrence.frequency}
                   {task.recurrence.interval > 1 ? ` (×${task.recurrence.interval})` : ''}
+                </span>
+              )}
+              {task.reminder?.enabled && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                  <Bell className="h-3 w-3" />
+                  {task.reminder.status === 'sent'
+                    ? 'Reminded'
+                    : `${task.reminder.remindDate} ${task.reminder.remindTime}`}
                 </span>
               )}
             </div>

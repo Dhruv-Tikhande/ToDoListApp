@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ListChecks, Plus, Search } from 'lucide-react';
+import { ListChecks, Plus, Search, Tag as TagIcon } from 'lucide-react';
 import { taskService } from '../services/taskService';
+import { tagService } from '../services/tagService';
 import { useDebounce } from '../hooks/useDebounce';
+import { useToast } from '../context/ToastContext';
 import TaskCard from '../components/TaskCard';
 import TaskModal from '../components/TaskModal';
 import ConfirmModal from '../components/ConfirmModal';
+import TagManagerModal from '../components/TagManagerModal';
 
 const VIEW_META = {
   all: { title: 'All Tasks', subtitle: 'View and manage all of your personal tasks.' },
@@ -19,25 +22,37 @@ export default function TasksPage() {
   const { filter = 'all' } = useParams();
   const statusFilter = VIEW_META[filter] ? filter : 'all';
   const meta = VIEW_META[statusFilter];
+  const { showToast } = useToast();
 
   const [tasks, setTasks] = useState([]);
+  const [tags, setTags] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
   const [priority, setPriority] = useState('all');
+  const [tagFilter, setTagFilter] = useState('all');
   const [sortBy, setSortBy] = useState('dueAt');
   const [order, setOrder] = useState('asc');
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [tagModalOpen, setTagModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [busyId, setBusyId] = useState(null);
+
+  const fetchTags = useCallback(async () => {
+    try {
+      const data = await tagService.getTags();
+      setTags(data.tags || []);
+    } catch {
+      // Ignore tag load error if offline
+    }
+  }, []);
 
   const fetchTasks = useCallback(async () => {
     setLoading(true);
@@ -46,6 +61,7 @@ export default function TasksPage() {
       const data = await taskService.getTasks({
         status: statusFilter,
         priority,
+        tag: tagFilter,
         search: debouncedSearch,
         sortBy,
         order,
@@ -56,7 +72,11 @@ export default function TasksPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, priority, debouncedSearch, sortBy, order]);
+  }, [statusFilter, priority, tagFilter, debouncedSearch, sortBy, order]);
+
+  useEffect(() => {
+    fetchTags();
+  }, [fetchTags]);
 
   useEffect(() => {
     fetchTasks();
@@ -67,8 +87,10 @@ export default function TasksPage() {
     try {
       if (editingTask) {
         await taskService.updateTask(editingTask.id, payload);
+        showToast('Task updated');
       } else {
         await taskService.createTask(payload);
+        showToast('Task created');
       }
       setModalOpen(false);
       setEditingTask(null);
@@ -81,19 +103,29 @@ export default function TasksPage() {
   const handleToggle = async (task) => {
     setBusyId(task.id);
     setError('');
-    setNotice('');
     try {
       const res = await taskService.toggleTask(task.id);
       if (res.nextOccurrence) {
-        setNotice(
-          `Next occurrence of "${res.nextOccurrence.title}" scheduled for ${res.nextOccurrence.dueDate} (${res.nextOccurrence.dueTime} IST).`
+        showToast(
+          `Next occurrence of "${res.nextOccurrence.title}" scheduled for ${res.nextOccurrence.dueDate}.`
         );
+      } else {
+        showToast(res.task.isCompleted ? 'Task completed' : 'Task reopened');
       }
       await fetchTasks();
     } catch (err) {
       setError(err.message || 'Failed to update task status.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleToggleSubtask = async (taskId, subtaskId) => {
+    try {
+      await taskService.toggleSubtask(taskId, subtaskId);
+      await fetchTasks();
+    } catch (err) {
+      showToast(err.message || 'Failed to toggle subtask', 'error');
     }
   };
 
@@ -104,6 +136,7 @@ export default function TasksPage() {
     try {
       await taskService.deleteTask(deleteTarget.id);
       setDeleteTarget(null);
+      showToast('Task deleted');
       await fetchTasks();
     } catch (err) {
       setError(err.message || 'Failed to delete task.');
@@ -121,28 +154,38 @@ export default function TasksPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{meta.subtitle}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingTask(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
-        >
-          <Plus className="h-4 w-4" />
-          New Task
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTagModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <TagIcon className="h-4 w-4" />
+            Manage Tags
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingTask(null);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" />
+            New Task
+          </button>
+        </div>
       </div>
 
       {/* Search, Filter, and Sort Bar */}
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-900">
-        <div className="relative lg:col-span-5">
+        <div className="relative lg:col-span-4">
           <Search className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tasks by title or description..."
+            placeholder="Search tasks..."
             className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
           />
         </div>
@@ -150,12 +193,25 @@ export default function TasksPage() {
         <select
           value={priority}
           onChange={(e) => setPriority(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 lg:col-span-3 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 lg:col-span-2 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
         >
           <option value="all">All Priorities</option>
-          <option value="high">High Priority</option>
-          <option value="medium">Medium Priority</option>
-          <option value="low">Low Priority</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+
+        <select
+          value={tagFilter}
+          onChange={(e) => setTagFilter(e.target.value)}
+          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 lg:col-span-2 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+        >
+          <option value="all">All Tags</option>
+          {tags.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
         </select>
 
         <select
@@ -177,12 +233,6 @@ export default function TasksPage() {
           <option value="desc">Descending</option>
         </select>
       </div>
-
-      {notice && (
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-700 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-300">
-          {notice}
-        </div>
-      )}
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300">
@@ -207,8 +257,8 @@ export default function TasksPage() {
             No tasks found
           </h3>
           <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
-            {search || priority !== 'all'
-              ? 'Try adjusting your search query or priority filter.'
+            {search || priority !== 'all' || tagFilter !== 'all'
+              ? 'Try adjusting your search query, priority, or tag filter.'
               : 'Create your first task to get started.'}
           </p>
           <button
@@ -231,6 +281,7 @@ export default function TasksPage() {
               task={task}
               busyId={busyId}
               onToggle={handleToggle}
+              onToggleSubtask={handleToggleSubtask}
               onEdit={(t) => {
                 setEditingTask(t);
                 setModalOpen(true);
@@ -244,11 +295,22 @@ export default function TasksPage() {
       <TaskModal
         isOpen={modalOpen}
         initialTask={editingTask}
+        availableTags={tags}
         loading={saving}
         onSubmit={handleSaveTask}
         onClose={() => {
           setModalOpen(false);
           setEditingTask(null);
+        }}
+      />
+
+      <TagManagerModal
+        isOpen={tagModalOpen}
+        tags={tags}
+        onClose={() => setTagModalOpen(false)}
+        onTagsChanged={async () => {
+          await fetchTags();
+          await fetchTasks();
         }}
       />
 

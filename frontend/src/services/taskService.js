@@ -16,4 +16,10 @@ export const taskService = {
   updateTask: (id, payload) => apiRequest(`/tasks/${id}`, { method: 'PUT', body: payload }),
   toggleTask: (id) => apiRequest(`/tasks/${id}/toggle`, { method: 'PATCH' }),
   deleteTask: (id) => apiRequest(`/tasks/${id}`, { method: 'DELETE' }),
+  addSubtask: (taskId, title) =>
+    apiRequest(`/tasks/${taskId}/subtasks`, { method: 'POST', body: { title } }),
+  toggleSubtask: (taskId, subtaskId) =>
+    apiRequest(`/tasks/${taskId}/subtasks/${subtaskId}`, { method: 'PATCH' }),
+  deleteSubtask: (taskId, subtaskId) =>
+    apiRequest(`/tasks/${taskId}/subtasks/${subtaskId}`, { method: 'DELETE' }),
 };

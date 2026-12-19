@@ -105,6 +105,44 @@ const taskSchema = new mongoose.Schema(
         nextGenerated: false,
       }),
     },
+    tags: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Tag',
+      },
+    ],
+    subtasks: [
+      {
+        title: {
+          type: String,
+          required: [true, 'Subtask title is required'],
+          trim: true,
+          minlength: [1, 'Subtask title cannot be empty'],
+          maxlength: [150, 'Subtask title cannot exceed 150 characters'],
+        },
+        isCompleted: {
+          type: Boolean,
+          default: false,
+        },
+        completedAt: {
+          type: Date,
+          default: null,
+        },
+      },
+    ],
+    reminder: {
+      enabled: { type: Boolean, default: false },
+      remindAt: { type: Date, default: null },
+      status: {
+        type: String,
+        enum: ['none', 'pending', 'processing', 'sent', 'failed'],
+        default: 'none',
+      },
+      processingStartedAt: { type: Date, default: null },
+      sentAt: { type: Date, default: null },
+      attempts: { type: Number, default: 0 },
+      lastError: { type: String, default: '' },
+    },
   },
   {
     timestamps: true,
@@ -115,6 +153,8 @@ taskSchema.index({ user: 1, isCompleted: 1, dueAt: 1 });
 taskSchema.index({ user: 1, status: 1, dueAt: 1 });
 taskSchema.index({ user: 1, priority: 1 });
 taskSchema.index({ user: 1, 'recurrence.seriesId': 1 });
+taskSchema.index({ user: 1, tags: 1 });
+taskSchema.index({ 'reminder.enabled': 1, 'reminder.status': 1, 'reminder.remindAt': 1 });
 
 const Task = mongoose.model('Task', taskSchema);
 export default Task;

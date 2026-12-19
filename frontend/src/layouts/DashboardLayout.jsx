@@ -2,18 +2,23 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  BarChart3,
+  Calendar,
   CalendarClock,
   CheckCircle2,
   Clock,
+  Kanban,
   LayoutDashboard,
   ListTodo,
   LogOut,
   Menu,
+  Timer,
   UserCircle,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from '../components/ThemeToggle';
+import NotificationBell from '../components/NotificationBell';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -22,6 +27,10 @@ const NAV_ITEMS = [
   { to: '/tasks/completed', label: 'Completed Tasks', icon: CheckCircle2 },
   { to: '/tasks/upcoming', label: 'Upcoming Tasks', icon: CalendarClock },
   { to: '/tasks/overdue', label: 'Overdue Tasks', icon: AlertCircle },
+  { to: '/calendar', label: 'Calendar', icon: Calendar },
+  { to: '/kanban', label: 'Kanban Board', icon: Kanban },
+  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/focus', label: 'Focus Timer', icon: Timer },
   { to: '/profile', label: 'Profile / Settings', icon: UserCircle },
 ];
 
@@ -138,7 +147,8 @@ export default function DashboardLayout() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <NotificationBell />
             <ThemeToggle />
           </div>
         </header>
