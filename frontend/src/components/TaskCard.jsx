@@ -1,0 +1,114 @@
+import { CalendarClock, CheckCircle2, Circle, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { PRIORITY_CONFIG } from '../utils/priorityUtils';
+import { formatDueDateTimeIST } from '../utils/dateUtils';
+
+export default function TaskCard({ task, onToggle, onEdit, onDelete, busyId }) {
+  const priorityStyle = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG.medium;
+  const isBusy = busyId === task.id;
+
+  return (
+    <div
+      className={`group rounded-xl border bg-white p-4 transition duration-150 hover:shadow-sm dark:bg-slate-900 ${
+        task.isOverdue
+          ? 'border-rose-200 dark:border-rose-900/60'
+          : 'border-slate-200 dark:border-slate-800'
+      } ${task.isCompleted ? 'opacity-80' : ''}`}
+    >
+      <div className="flex items-start gap-3">
+        <button
+          type="button"
+          onClick={() => onToggle(task)}
+          disabled={isBusy}
+          title={task.isCompleted ? 'Reopen task' : 'Mark as complete'}
+          className="mt-0.5 shrink-0 text-slate-400 transition hover:text-indigo-600 disabled:opacity-50 dark:hover:text-indigo-400"
+        >
+          {task.isCompleted ? (
+            <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+          ) : (
+            <Circle className="h-5 w-5" />
+          )}
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3
+              className={`text-base font-semibold ${
+                task.isCompleted
+                  ? 'text-slate-400 line-through dark:text-slate-500'
+                  : 'text-slate-900 dark:text-white'
+              }`}
+            >
+              {task.title}
+            </h3>
+
+            <div className="flex items-center gap-2">
+              {task.isOverdue && (
+                <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-300">
+                  Overdue
+                </span>
+              )}
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${priorityStyle.badgeClass}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${priorityStyle.dotClass}`} />
+                {priorityStyle.label}
+              </span>
+            </div>
+          </div>
+
+          {task.description && (
+            <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+              {task.description}
+            </p>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <CalendarClock className="h-3.5 w-3.5" />
+              <span>Due {formatDueDateTimeIST(task.dueAt)} IST</span>
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onToggle(task)}
+                disabled={isBusy}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+              >
+                {task.isCompleted ? (
+                  <>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reopen
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Complete
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => onEdit(task)}
+                disabled={isBusy}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(task)}
+                disabled={isBusy}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
